@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "sample"
+rootProject.name = "AutoCare"
 include(":app")
