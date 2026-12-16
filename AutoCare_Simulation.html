@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoCare – Vehicle Service Reminder</title>
+<style>
+:root{--black:#101010;--yellow:#ffc400;--white:#fff;--page:#f3f3f3;--muted:#777;--red:#d93025;--orange:#ef8500;--green:#23864b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);font-family:Arial,Helvetica,sans-serif;color:#171717}
+.app{max-width:480px;min-height:100vh;margin:auto;background:var(--page);box-shadow:0 0 24px #00000012}
+header{background:var(--black);color:white;padding:25px 22px 28px;border-radius:0 0 25px 25px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:48px;height:48px;border-radius:14px;background:var(--yellow);display:grid;place-items:center;color:#111;font-size:27px;font-weight:900}
+.brand h1{font-size:23px;margin:0;letter-spacing:.5px}
+.brand p{margin:4px 0 0;color:#d1d1d1;font-size:12px}
+.header-note{margin:25px 0 0;font-size:21px;font-weight:700;line-height:1.35}
+.header-note span{color:var(--yellow)}
+main{padding:22px}
+.section-title{font-size:17px;font-weight:700;margin:4px 0 15px}
+.card{background:white;border-radius:19px;padding:18px;box-shadow:0 5px 18px #0000000b;margin-bottom:17px}
+.empty{text-align:center;padding:29px 18px}
+.empty-icon{font-size:46px;margin-bottom:12px}
+.empty h2{font-size:18px;margin:0 0 8px}
+.empty p{font-size:13px;line-height:1.5;color:var(--muted);margin:0 0 20px}
+button{border:0;border-radius:12px;padding:13px 17px;font-size:14px;font-weight:700;cursor:pointer}
+.primary{background:var(--yellow);color:#111;width:100%}
+.secondary{background:#f0f0f0;color:#222}
+.danger{background:#fff0ef;color:var(--red)}
+.actions{display:flex;gap:9px;margin-top:17px}
+.actions button{flex:1}
+.status{display:inline-block;border-radius:30px;padding:7px 12px;font-size:11px;font-weight:700;background:#fff4c7;color:#745500}
+.status.overdue{background:#ffe8e6;color:var(--red)}
+.status.today{background:#fff0dc;color:#a95800}
+.service-name{font-size:20px;font-weight:700;margin:13px 0 6px}
+.detail{font-size:13px;color:#666;margin:7px 0}
+.detail strong{color:#222}
+.note{background:#f7f7f7;border-radius:10px;padding:11px;font-size:13px;color:#555;margin-top:13px;line-height:1.4}
+.form-card{display:none}
+label{display:block;font-size:13px;font-weight:700;margin:14px 0 7px}
+input,textarea{width:100%;padding:13px;border:1px solid #ddd;border-radius:11px;font:14px Arial;background:#fff;outline:none}
+input:focus,textarea:focus{border-color:#d4a400;box-shadow:0 0 0 3px #ffc40025}
+textarea{min-height:82px;resize:vertical}
+.hint{font-size:11px;color:#777;margin-top:6px}
+.form-actions{display:flex;gap:10px;margin-top:19px}
+.form-actions button{flex:1}
+.error{display:none;color:var(--red);font-size:12px;margin-top:9px}
+footer{text-align:center;color:#888;font-size:11px;padding:8px 20px 25px}
+.modal-backdrop{display:none;position:fixed;inset:0;background:#0008;align-items:center;justify-content:center;padding:20px}
+.modal{background:white;border-radius:17px;padding:22px;max-width:330px;width:100%}
+.modal h3{margin:0 0 8px}.modal p{font-size:13px;color:#666;line-height:1.5}
+.modal-actions{display:flex;gap:10px;margin-top:18px}.modal-actions button{flex:1}
+@media(min-width:700px){body{padding:22px 0}.app{border-radius:24px;overflow:hidden;min-height:850px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">A</div>
+      <div><h1>AUTOCARE</h1><p>VEHICLE MAINTENANCE REMINDER</p></div>
+    </div>
+    <div class="header-note">Take care of your car.<br><span>We'll help you remember.</span></div>
+  </header>
+  <main>
+    <div class="section-title">Your Reminder</div>
+    <section id="reminderArea" class="card"></section>
+
+    <section id="formCard" class="card form-card">
+      <div class="section-title" id="formTitle">Add Reminder</div>
+      <form id="reminderForm">
+        <label for="service">Service name *</label>
+        <input id="service" maxlength="60" placeholder="e.g. Oil change" required>
+        <label for="dueDate">Due date *</label>
+        <input id="dueDate" type="date" required>
+        <div class="hint">Past dates are allowed. They will be marked as overdue.</div>
+        <label for="notes">Notes (optional)</label>
+        <textarea id="notes" maxlength="300" placeholder="Add any useful details..."></textarea>
+        <div class="error" id="formError"></div>
+        <div class="form-actions">
+          <button type="button" class="secondary" id="cancelBtn">Cancel</button>
+          <button type="submit" class="primary" id="saveBtn">Save Reminder</button>
+        </div>
+      </form>
+    </section>
+    <div class="hint" style="text-align:center">Your reminder is saved on this device in this browser.</div>
+  </main>
+  <footer>AutoCare • Simple vehicle maintenance tracking</footer>
+</div>
+<div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal">
+    <h3 id="deleteTitle">Delete reminder?</h3>
+    <p>This reminder will be removed from this device. This action cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="secondary" id="keepBtn">Cancel</button>
+      <button class="danger" id="confirmDeleteBtn">Delete</button>
+    </div>
+  </div>
+</div>
+<script>
+const STORAGE_KEY = "autocare_vehicle_reminder_v1";
+const area = document.getElementById("reminderArea");
+const formCard = document.getElementById("formCard");
+const form = document.getElementById("reminderForm");
+const serviceInput = document.getElementById("service");
+const dateInput = document.getElementById("dueDate");
+const notesInput = document.getElementById("notes");
+const errorBox = document.getElementById("formError");
+let reminder = loadReminder();
+let editing = false;
+
+function loadReminder(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || null; }
+  catch { return null; }
+}
+function saveReminder(){
+  if(reminder) localStorage.setItem(STORAGE_KEY, JSON.stringify(reminder));
+  else localStorage.removeItem(STORAGE_KEY);
+}
+function localDateOnly(value){
+  const d = new Date(value);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function getStatus(dateString){
+  const due = new Date(dateString + "T00:00:00");
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if(due.getTime() < today.getTime()) return {label:"OVERDUE", cls:"overdue"};
+  if(due.getTime() === today.getTime()) return {label:"DUE TODAY", cls:"today"};
+  return {label:"UPCOMING", cls:""};
+}
+function formatDate(dateString){
+  return new Date(dateString + "T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"});
+}
+function render(){
+  if(!reminder){
+    area.innerHTML = `<div class="empty">
+      <div class="empty-icon">🚗</div>
+      <h2>No reminders yet</h2>
+      <p>Add your next vehicle service date so you don't miss important maintenance.</p>
+      <button class="primary" id="addBtn">＋ Add Reminder</button>
+    </div>`;
+    document.getElementById("addBtn").addEventListener("click",()=>openForm(false));
+    return;
+  }
+  const status = getStatus(reminder.date);
+  area.innerHTML = `<span class="status ${status.cls}">${status.label}</span>
+    <div class="service-name">${escapeHtml(reminder.service)}</div>
+    <div class="detail">📅 <strong>Due date:</strong> ${formatDate(reminder.date)}</div>
+    ${reminder.notes ? `<div class="note"><strong>Notes</strong><br>${escapeHtml(reminder.notes).replace(/\n/g,"<br>")}</div>` : ""}
+    <div class="actions">
+      <button class="secondary" id="editBtn">✎ Edit</button>
+      <button class="danger" id="deleteBtn">Delete</button>
+    </div>`;
+  document.getElementById("editBtn").addEventListener("click",()=>openForm(true));
+  document.getElementById("deleteBtn").addEventListener("click",showDelete);
+}
+function escapeHtml(value){
+  return String(value).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function openForm(isEdit){
+  editing = isEdit;
+  document.getElementById("formTitle").textContent = isEdit ? "Edit Reminder" : "Add Reminder";
+  document.getElementById("saveBtn").textContent = isEdit ? "Update Reminder" : "Save Reminder";
+  serviceInput.value = isEdit ? reminder.service : "";
+  dateInput.value = isEdit ? reminder.date : "";
+  notesInput.value = isEdit ? reminder.notes : "";
+  errorBox.style.display = "none";
+  formCard.style.display = "block";
+  formCard.scrollIntoView({behavior:"smooth",block:"start"});
+  serviceInput.focus();
+}
+function closeForm(){formCard.style.display="none";form.reset();errorBox.style.display="none";}
+form.addEventListener("submit",event=>{
+  event.preventDefault();
+  const service = serviceInput.value.trim();
+  const date = dateInput.value;
+  if(!service || !date){
+    errorBox.textContent = "Please enter a service name and due date.";
+    errorBox.style.display = "block";
+    return;
+  }
+  reminder = {service,date,notes:notesInput.value.trim()};
+  saveReminder();
+  closeForm();
+  render();
+});
+document.getElementById("cancelBtn").addEventListener("click",closeForm);
+function showDelete(){document.getElementById("deleteModal").style.display="flex";}
+function hideDelete(){document.getElementById("deleteModal").style.display="none";}
+document.getElementById("keepBtn").addEventListener("click",hideDelete);
+document.getElementById("confirmDeleteBtn").addEventListener("click",()=>{
+  reminder=null;saveReminder();hideDelete();render();closeForm();
+});
+document.getElementById("deleteModal").addEventListener("click",e=>{
+  if(e.target.id==="deleteModal") hideDelete();
+});
+render();
+</script>
+</body>
+</html>

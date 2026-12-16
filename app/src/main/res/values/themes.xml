@@ -1,5 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?>
+
 <resources>
 
-    <style name="Theme.Sample" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.AutoCare"
+        parent="@android:style/Theme.Material.Light.NoActionBar">
+
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">@color/quick_yellow</item>
+        <item name="android:statusBarColor">@color/quick_black</item>
+        <item name="android:navigationBarColor">@color/quick_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/page_background</item>
+
+    </style>
+
 </resources>
