@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AutoCare"
+rootProject.name = "Vehora"
 include(":app")
