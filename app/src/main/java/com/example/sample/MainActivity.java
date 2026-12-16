@@ -1,36 +1,55 @@
 
 package com.example.sample;
 
-import android.app.Activity;
+import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity {
 
+    // Layout containers
     private LinearLayout emptyContainer, reminderContainer;
     private ScrollView dashboardContainer, formContainer;
 
+    // TextViews
     private TextView txtServiceName, txtDueDate;
     private TextView txtStatus, txtNotes, txtFormTitle;
 
-    private EditText edtServiceName, edtNotes;
+    // Input fields
+    private Spinner spinnerService;
+    private EditText edtNotes;
 
+    // Buttons
     private Button btnAdd, btnEdit, btnDelete;
     private Button btnChooseDate, btnSave, btnCancel;
 
+    // Reminder information
     private String serviceName = "";
     private String notes = "";
     private long dueDate = -1;
@@ -38,23 +57,86 @@ public class MainActivity extends Activity {
     private long selectedDate = -1;
     private boolean editing = false;
 
-    private static final String PREF_NAME = "AutoCareData";
+    // SharedPreferences
+    private static final String PREF_NAME = "VehoraData";
     private static final String KEY_SERVICE = "service";
     private static final String KEY_DATE = "date";
     private static final String KEY_NOTES = "notes";
 
+    // Notification permission
+    private static final int NOTIFICATION_PERMISSION_CODE = 101;
+
+    // Maintenance service options
+    private final String[] services = {
+            "Select Maintenance Type",
+            "Engine Oil Replacement",
+            "Vehicle Servicing",
+            "Brake Inspection",
+            "Battery Maintenance",
+            "Air Filter Replacement"
+    };
+
+    // Receiver for dashboard updates
+    private final BroadcastReceiver reminderUpdateReceiver =
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+
+                    loadReminder();
+
+                    if (formContainer.getVisibility() != View.VISIBLE) {
+                        displayReminder();
+                    }
+                }
+            };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         setContentView(R.layout.activity_main);
 
         initializeViews();
+
+        // Handle Android back button
+        getOnBackPressedDispatcher().addCallback(
+                this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+
+                        if (formContainer.getVisibility() == View.VISIBLE) {
+                            showDashboard();
+                        } else {
+                            finish();
+                        }
+                    }
+                }
+        );
+
+        // Create notification channel
+        ReminderReceiver.createNotificationChannel(this);
+
+        // Load previously saved reminder
         loadReminder();
+
         showDashboard();
+
+        // Restore alarm for an existing reminder
+        if (!serviceName.isEmpty() && dueDate >= 0) {
+            ReminderReceiver.scheduleReminder(this, dueDate);
+        }
+
         displayReminder();
 
+        // Request notification permission
+        requestNotificationPermission();
+
+        // Button click listeners
         btnAdd.setOnClickListener(v -> openForm(false));
+
         btnEdit.setOnClickListener(v -> openForm(true));
+
         btnDelete.setOnClickListener(v -> confirmDelete());
 
         btnChooseDate.setOnClickListener(v -> openDatePicker());
@@ -64,6 +146,7 @@ public class MainActivity extends Activity {
         btnCancel.setOnClickListener(v -> showDashboard());
     }
 
+    // Initialize XML views
     private void initializeViews() {
 
         dashboardContainer = findViewById(R.id.dashboardContainer);
@@ -78,7 +161,6 @@ public class MainActivity extends Activity {
         txtNotes = findViewById(R.id.txtNotes);
         txtFormTitle = findViewById(R.id.txtFormTitle);
 
-        edtServiceName = findViewById(R.id.edtServiceName);
         edtNotes = findViewById(R.id.edtNotes);
 
         btnAdd = findViewById(R.id.btnAdd);
@@ -88,10 +170,43 @@ public class MainActivity extends Activity {
         btnChooseDate = findViewById(R.id.btnChooseDate);
         btnSave = findViewById(R.id.btnSave);
         btnCancel = findViewById(R.id.btnCancel);
+
+        // Initialize maintenance dropdown
+        spinnerService = findViewById(R.id.spinnerService);
+
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_item,
+                services
+        );
+
+        adapter.setDropDownViewResource(
+                android.R.layout.simple_spinner_dropdown_item
+        );
+
+        spinnerService.setAdapter(adapter);
     }
 
-    // Load saved reminder from local storage
+    // Request notification permission on Android 13+
+    private void requestNotificationPermission() {
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+
+            if (checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+
+                requestPermissions(
+                        new String[]{
+                                android.Manifest.permission.POST_NOTIFICATIONS
+                        },
+                        NOTIFICATION_PERMISSION_CODE
+                );
+            }
+        }
+    }
+
+    // Load reminder from SharedPreferences
     private void loadReminder() {
 
         android.content.SharedPreferences preferences =
@@ -102,14 +217,14 @@ public class MainActivity extends Activity {
         notes = preferences.getString(KEY_NOTES, "");
 
         if (serviceName.isEmpty() || dueDate < 0) {
+
             serviceName = "";
             dueDate = -1;
             notes = "";
         }
     }
 
-    // Save reminder locally
-
+    // Save reminder in SharedPreferences
     private void storeReminder() {
 
         getSharedPreferences(PREF_NAME, MODE_PRIVATE)
@@ -120,8 +235,7 @@ public class MainActivity extends Activity {
                 .apply();
     }
 
-    // Show dashboard
-
+    // Display dashboard
     private void showDashboard() {
 
         dashboardContainer.setVisibility(View.VISIBLE);
@@ -130,8 +244,7 @@ public class MainActivity extends Activity {
         displayReminder();
     }
 
-    // Show add or edit form
-
+    // Open add or edit form
     private void openForm(boolean isEdit) {
 
         editing = isEdit;
@@ -140,21 +253,29 @@ public class MainActivity extends Activity {
                 isEdit ? "Edit Reminder" : "Add Reminder"
         );
 
-        edtServiceName.setText(
-                isEdit ? serviceName : ""
-        );
+        // Select saved service when editing
+        if (isEdit) {
+            selectSavedService(serviceName);
+        } else {
+            spinnerService.setSelection(0);
+        }
 
+        // Load saved notes when editing
         edtNotes.setText(
                 isEdit ? notes : ""
         );
 
+        // Load selected date
         selectedDate = isEdit ? dueDate : -1;
 
         if (selectedDate >= 0) {
+
             btnChooseDate.setText(
                     "Due date: " + formatDate(selectedDate)
             );
+
         } else {
+
             btnChooseDate.setText("Select due date");
         }
 
@@ -162,8 +283,23 @@ public class MainActivity extends Activity {
         formContainer.setVisibility(View.VISIBLE);
     }
 
-    // Select date using Android DatePicker
+    // Select previously saved service in dropdown
+    private void selectSavedService(String savedService) {
 
+        for (int i = 1; i < spinnerService.getCount(); i++) {
+
+            if (spinnerService.getItemAtPosition(i)
+                    .toString().equals(savedService)) {
+
+                spinnerService.setSelection(i);
+                return;
+            }
+        }
+
+        spinnerService.setSelection(0);
+    }
+
+    // Open date picker
     private void openDatePicker() {
 
         Calendar calendar = Calendar.getInstance();
@@ -179,8 +315,12 @@ public class MainActivity extends Activity {
                     Calendar selected = Calendar.getInstance();
 
                     selected.set(
-                            year, month, day,
-                            0, 0, 0
+                            year,
+                            month,
+                            day,
+                            0,
+                            0,
+                            0
                     );
 
                     selected.set(Calendar.MILLISECOND, 0);
@@ -196,30 +336,34 @@ public class MainActivity extends Activity {
                 calendar.get(Calendar.DAY_OF_MONTH)
         );
 
-        // Past dates are intentionally allowed.
+        // Past dates are allowed
         picker.show();
     }
 
     // Validate and save reminder
-
     private void saveReminder() {
 
-        String enteredService =
-                edtServiceName.getText().toString().trim();
+        // Check maintenance selection
+        if (spinnerService.getSelectedItemPosition() == 0) {
 
-        String enteredNotes =
-                edtNotes.getText().toString().trim();
+            Toast.makeText(
+                    this,
+                    "Please select a maintenance type",
+                    Toast.LENGTH_SHORT
+            ).show();
 
-        if (enteredService.isEmpty()) {
-
-            edtServiceName.setError(
-                    "Service name is required"
-            );
-
-            edtServiceName.requestFocus();
             return;
         }
 
+        // Get selected maintenance type
+        String enteredService =
+                spinnerService.getSelectedItem().toString();
+
+        // Get optional notes
+        String enteredNotes =
+                edtNotes.getText().toString().trim();
+
+        // Validate due date
         if (selectedDate < 0) {
 
             Toast.makeText(
@@ -231,11 +375,16 @@ public class MainActivity extends Activity {
             return;
         }
 
+        // Store reminder information
         serviceName = enteredService;
         notes = enteredNotes;
         dueDate = selectedDate;
 
         storeReminder();
+
+        // Reschedule notification
+        ReminderReceiver.cancelReminder(this);
+        ReminderReceiver.scheduleReminder(this, dueDate);
 
         Toast.makeText(
                 this,
@@ -246,8 +395,7 @@ public class MainActivity extends Activity {
         showDashboard();
     }
 
-    // Display reminder or empty state
-
+    // Display saved reminder
     private void displayReminder() {
 
         boolean hasReminder =
@@ -260,6 +408,7 @@ public class MainActivity extends Activity {
             btnAdd.setVisibility(View.GONE);
 
             txtServiceName.setText(serviceName);
+
             txtDueDate.setText(formatDate(dueDate));
 
             txtNotes.setText(
@@ -278,34 +427,50 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Determine status using device local date
-
+    // Update status according to due date
+    // Green = Upcoming, Orange = Due Today, Red = Overdue
     private void updateStatus() {
 
-        Calendar due = Calendar.getInstance();
-        due.setTimeInMillis(dueDate);
-        clearTime(due);
+        ReminderStatus.Status status =
+                ReminderStatus.getStatus(
+                        dueDate,
+                        System.currentTimeMillis()
+                );
 
-        Calendar today = Calendar.getInstance();
-        clearTime(today);
+        int statusColor;
 
-        if (due.before(today)) {
+        switch (status) {
 
-            txtStatus.setText("OVERDUE");
-            txtStatus.setTextColor(0xFFD93025);
+            case OVERDUE:
 
-        } else if (due.equals(today)) {
+                txtStatus.setText("OVERDUE");
+                statusColor = Color.rgb(220, 38, 38);
+                break;
 
-            txtStatus.setText("DUE TODAY");
-            txtStatus.setTextColor(0xFFEF8500);
+            case DUE_TODAY:
 
-        } else {
+                txtStatus.setText("DUE TODAY");
+                statusColor = Color.rgb(249, 115, 22);
+                break;
 
-            txtStatus.setText("UPCOMING");
-            txtStatus.setTextColor(0xFF23864B);
+            default:
+
+                txtStatus.setText("UPCOMING");
+                statusColor = Color.rgb(22, 163, 74);
+                break;
         }
+
+        txtStatus.setTextColor(Color.WHITE);
+
+        GradientDrawable background = new GradientDrawable();
+
+        background.setColor(statusColor);
+        background.setCornerRadius(20f);
+
+        txtStatus.setBackground(background);
     }
 
+    // Clear time from Calendar
     private void clearTime(Calendar calendar) {
 
         calendar.set(Calendar.HOUR_OF_DAY, 0);
@@ -314,6 +479,7 @@ public class MainActivity extends Activity {
         calendar.set(Calendar.MILLISECOND, 0);
     }
 
+    // Convert date into readable format
     private String formatDate(long millis) {
 
         SimpleDateFormat format =
@@ -325,8 +491,7 @@ public class MainActivity extends Activity {
         return format.format(new Date(millis));
     }
 
-    // Delete confirmation
-
+    // Confirm before deleting reminder
     private void confirmDelete() {
 
         new AlertDialog.Builder(this)
@@ -347,10 +512,14 @@ public class MainActivity extends Activity {
                             dueDate = -1;
                             selectedDate = -1;
 
+                            // Clear saved reminder
                             getSharedPreferences(
                                     PREF_NAME,
                                     MODE_PRIVATE
                             ).edit().clear().apply();
+
+                            // Cancel scheduled alarm and notification
+                            ReminderReceiver.cancelReminder(this);
 
                             Toast.makeText(
                                     this,
@@ -364,19 +533,54 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // Refresh reminder when Activity resumes
     @Override
     protected void onResume() {
         super.onResume();
 
         if (dashboardContainer != null) {
+
             loadReminder();
 
             if (formContainer.getVisibility() == View.VISIBLE) {
-                // Keep the form open while editing.
                 return;
             }
 
             displayReminder();
         }
+    }
+
+    // Register reminder update receiver
+    @Override
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    protected void onStart() {
+        super.onStart();
+
+        IntentFilter filter = new IntentFilter(
+                ReminderReceiver.ACTION_REMINDER_UPDATED
+        );
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+
+            registerReceiver(
+                    reminderUpdateReceiver,
+                    filter,
+                    Context.RECEIVER_NOT_EXPORTED
+            );
+
+        } else {
+
+            registerReceiver(
+                    reminderUpdateReceiver,
+                    filter
+            );
+        }
+    }
+
+    // Unregister receiver
+    @Override
+    protected void onStop() {
+        unregisterReceiver(reminderUpdateReceiver);
+        super.onStop();
     }
 }

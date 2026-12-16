@@ -7,19 +7,31 @@
     <LinearLayout
         android:id="@+id/header"
         android:layout_width="match_parent"
-        android:layout_height="190dp"
+        android:layout_height="392dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_header"
         android:orientation="vertical"
         android:paddingStart="22dp"
-        android:paddingTop="22dp"
-        android:paddingEnd="22dp"
-        android:background="@drawable/bg_header">
+        android:paddingTop="120dp"
+        android:paddingEnd="22dp">
 
         <ImageView
-            android:layout_width="230dp"
-            android:layout_height="65dp"
-            android:src="@drawable/ic_autocare_logo"
+            android:layout_width="120dp"
+            android:layout_height="90dp"
+            android:layout_marginLeft="110dp"
+            android:contentDescription="Vehora Logo"
             android:scaleType="fitCenter"
-            android:contentDescription="AutoCare Logo" />
+            android:src="@drawable/ic_vehora_logo" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="115dp"
+            android:layout_marginTop="18dp"
+            android:text="VEHORA"
+            android:textColor="@color/quick_white"
+            android:textSize="25sp"
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -266,18 +278,14 @@
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
-                <EditText
-                    android:id="@+id/edtServiceName"
+                <Spinner
+                    android:id="@+id/spinnerService"
                     android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_marginTop="8dp"
-                    android:padding="12dp"
-                    android:hint="e.g. Oil Change"
-                    android:textColor="@color/quick_black"
-                    android:textColorHint="@color/text_gray"
-                    android:singleLine="true"
-                    android:inputType="textCapSentences"
-                    android:background="@drawable/bg_input" />
+                    android:layout_height="55dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:background="@drawable/bg_input"
+                    android:spinnerMode="dropdown" />
 
                 <TextView
                     android:layout_width="match_parent"
@@ -337,7 +345,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="8dp"
-                    android:text="Cancel"
+                    android:text="Back to Dashboard"
                     android:textAllCaps="false"
                     android:textColor="@color/quick_black"
                     android:backgroundTint="@color/quick_white" />
@@ -345,3 +353,4 @@
         </ScrollView>
     </FrameLayout>
 </LinearLayout>
+
